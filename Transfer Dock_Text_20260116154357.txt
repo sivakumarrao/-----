@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>తెలుగు డిక్టేషన్ గేమ్</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans Telugu', sans-serif;
+        }
+        .letter-card {
+            transition: all 0.3s ease;
+        }
+        .animate-pop {
+            animation: pop 0.3s ease-out;
+        }
+        @keyframes pop {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Main Container -->
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden border border-indigo-100">
+        
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-center text-white">
+            <h1 class="text-2xl font-bold mb-2">తెలుగు డిక్టేషన్ గేమ్</h1>
+            <p class="text-indigo-100 text-sm">వినిపించే అక్షరాన్ని టైప్ చేయండి!</p>
+            <div class="mt-4 flex justify-between items-center text-sm font-semibold">
+                <div class="bg-indigo-700 px-3 py-1 rounded-full">స్కోర్: <span id="score">0</span></div>
+                <div class="bg-indigo-700 px-3 py-1 rounded-full">ప్రశ్న: <span id="question-count">1</span>/10</div>
+            </div>
+        </div>
+
+        <!-- Game Area -->
+        <div class="p-8 flex flex-col items-center space-y-6">
+            
+            <!-- Speaker Button -->
+            <button onclick="playCurrentSound()" class="group relative w-24 h-24 bg-indigo-100 hover:bg-indigo-200 rounded-full flex items-center justify-center transition-colors duration-300 focus:outline-none ring-4 ring-transparent focus:ring-indigo-300">
+                <i data-lucide="volume-2" class="w-10 h-10 text-indigo-600 group-hover:scale-110 transition-transform"></i>
+                <span class="absolute -bottom-8 text-xs text-gray-500 font-medium">వినడానికి నొక్కండి</span>
+            </button>
+
+            <!-- Status Message -->
+            <div id="feedback-msg" class="h-6 text-center font-bold text-lg"></div>
+
+            <!-- Input Area -->
+            <div class="w-full relative">
+                <input type="text" id="user-input" 
+                    class="w-full text-center text-3xl p-4 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all placeholder-gray-300"
+                    placeholder="అక్షరం ఇక్కడ రాయండి..." autocomplete="off">
+                <p class="text-xs text-gray-400 text-center mt-2">(Google Input Tools లేదా Telugu Keyboard ఉపయోగించండి)</p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-4 w-full">
+                <button onclick="checkAnswer()" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i> సరిచూసుకో
+                </button>
+                <button onclick="nextQuestion()" id="next-btn" class="hidden flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-xl shadow-lg transform active:scale-95 transition-all flex items-center justify-center gap-2">
+                    తరువాత <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Virtual Keypad (Optional Helper) -->
+            <div class="w-full pt-4 border-t border-gray-100">
+                <p class="text-xs text-gray-500 mb-2 text-center">సహాయం కోసం (కాపీ చేసుకోండి):</p>
+                <div class="flex flex-wrap justify-center gap-2" id="hint-keys">
+                    <!-- Keys will be injected via JS if needed, mostly user types directly -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Celebration Modal (Hidden by default) -->
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl text-center max-w-sm mx-4 animate-pop">
+            <div class="mb-4 text-yellow-500 flex justify-center">
+                <i data-lucide="trophy" class="w-16 h-16"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-2 text-gray-800">అద్భుతం!</h2>
+            <p class="text-gray-600 mb-6">మీ స్కోర్: <span id="final-score" class="font-bold text-indigo-600 text-xl">0</span></p>
+            <button onclick="restartGame()" class="bg-indigo-600 text-white px-6 py-2 rounded-full font-semibold hover:bg-indigo-700 transition-colors">
+                మళ్ళీ ఆడండి
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Game Data (Gunintalu Mix)
+        const allQuestions = [
+            { text: "క", hint: "Ka" }, { text: "కా", hint: "Kaa" }, { text: "కి", hint: "Ki" }, { text: "కీ", hint: "Kee" },
+            { text: "కు", hint: "Ku" }, { text: "కూ", hint: "Koo" }, { text: "కె", hint: "Ke" }, { text: "కే", hint: "Kae" },
+            { text: "గ", hint: "Ga" }, { text: "గా", hint: "Gaa" }, { text: "గి", hint: "Gi" }, { text: "గీ", hint: "Gee" },
+            { text: "చ", hint: "Cha" }, { text: "చి", hint: "Chi" }, { text: "జ", hint: "Ja" }, { text: "జి", hint: "Ji" },
+            { text: "ట", hint: "Ta" }, { text: "టి", hint: "Ti" }, { text: "డ", hint: "Da" }, { text: "డి", hint: "Di" },
+            { text: "త", hint: "Tha" }, { text: "తి", hint: "Thi" }, { text: "ద", hint: "Dha" }, { text: "ది", hint: "Dhi" },
+            { text: "న", hint: "Na" }, { text: "ని", hint: "Ni" }, { text: "ను", hint: "Nu" }, { text: "ప", hint: "Pa" },
+            { text: "పి", hint: "Pi" }, { text: "పు", hint: "Pu" }, { text: "మ", hint: "Ma" }, { text: "మి", hint: "Mi" },
+            { text: "య", hint: "Ya" }, { text: "ర", hint: "Ra" }, { text: "ల", hint: "La" }, { text: "వ", hint: "Va" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let questions = [];
+        const totalQuestions = 10;
+        let canPlaySound = true;
+
+        // Elements
+        const scoreEl = document.getElementById('score');
+        const countEl = document.getElementById('question-count');
+        const inputEl = document.getElementById('user-input');
+        const feedbackEl = document.getElementById('feedback-msg');
+        const nextBtn = document.getElementById('next-btn');
+        const modal = document.getElementById('modal');
+        const finalScoreEl = document.getElementById('final-score');
+        const hintKeysContainer = document.getElementById('hint-keys');
+
+        // Init Game
+        function initGame() {
+            // Shuffle and pick 10
+            questions = [...allQuestions].sort(() => 0.5 - Math.random()).slice(0, totalQuestions);
+            currentQuestionIndex = 0;
+            score = 0;
+            scoreEl.innerText = score;
+            updateUI();
+            modal.classList.add('hidden');
+            
+            // Speak greeting shortly after load (user interaction usually required first, but we try)
+            setTimeout(() => {
+                // Pre-populate some hint keys based on current question set to help user copy-paste if needed
+                generateHintKeys();
+            }, 500);
+        }
+
+        function updateUI() {
+            countEl.innerText = `${currentQuestionIndex + 1}/${totalQuestions}`;
+            inputEl.value = '';
+            inputEl.disabled = false;
+            inputEl.focus();
+            feedbackEl.innerText = '';
+            feedbackEl.className = 'h-6 text-center font-bold text-lg';
+            nextBtn.classList.add('hidden');
+            
+            // Generate visual "sound waves" or just reset
+        }
+
+        function generateHintKeys() {
+            // Show a few random keys from the current set + distractors to help users who don't have Telugu keyboard
+            const currentAns = questions[currentQuestionIndex].text;
+            let options = [currentAns];
+            
+            // Add 3 random others
+            while(options.length < 4) {
+                const random = allQuestions[Math.floor(Math.random() * allQuestions.length)].text;
+                if(!options.includes(random)) options.push(random);
+            }
+            options.sort(() => 0.5 - Math.random());
+
+            hintKeysContainer.innerHTML = '';
+            options.forEach(char => {
+                const btn = document.createElement('button');
+                btn.className = "bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-1 px-3 rounded border border-gray-300";
+                btn.innerText = char;
+                btn.onclick = () => {
+                    inputEl.value = char;
+                    inputEl.focus();
+                };
+                hintKeysContainer.appendChild(btn);
+            });
+        }
+
+        function playCurrentSound() {
+            const text = questions[currentQuestionIndex].text;
+            
+            // Check browser support
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'te-IN'; // Telugu India
+                utterance.rate = 0.8; // Slightly slower for dictation
+                utterance.pitch = 1;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("క్షమించండి, మీ బ్రౌజర్ ఆడియోకు మద్దతు ఇవ్వడం లేదు.");
+            }
+        }
+
+        function checkAnswer() {
+            if (nextBtn.classList.contains('hidden') === false) return; // Already answered
+
+            const userVal = inputEl.value.trim();
+            const correctVal = questions[currentQuestionIndex].text;
+
+            if (!userVal) {
+                feedbackEl.innerText = "దయచేసి ఏదైనా టైప్ చేయండి!";
+                feedbackEl.classList.add('text-orange-500');
+                return;
+            }
+
+            inputEl.disabled = true;
+
+            if (userVal === correctVal) {
+                score++;
+                scoreEl.innerText = score;
+                feedbackEl.innerText = "సరైన సమాధానం! 🎉";
+                feedbackEl.classList.add('text-green-600');
+                playSoundEffect('correct');
+            } else {
+                feedbackEl.innerText = `తప్పు! సరైనది: ${correctVal}`;
+                feedbackEl.classList.add('text-red-600');
+                playSoundEffect('wrong');
+            }
+
+            nextBtn.classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < totalQuestions) {
+                updateUI();
+                generateHintKeys();
+                // Auto play sound for next question
+                setTimeout(playCurrentSound, 500);
+            } else {
+                showGameOver();
+            }
+        }
+
+        function showGameOver() {
+            finalScoreEl.innerText = `${score}/${totalQuestions}`;
+            modal.classList.remove('hidden');
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        function playSoundEffect(type) {
+            // Simple beep simulation using AudioContext could go here
+            // or just visual feedback is enough for this simple version
+        }
+
+        // Handle Enter key
+        inputEl.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                if(nextBtn.classList.contains('hidden')) {
+                    checkAnswer();
+                } else {
+                    nextQuestion();
+                }
+            }
+        });
+
+        // Start game on load
+        window.onload = initGame;
+
+    </script>
+</body>
+</html>
